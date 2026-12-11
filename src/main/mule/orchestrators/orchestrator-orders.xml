@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<sub-flow name="orchestrator-getOrders.xml" doc:id="ca11bf65-2a6a-490e-97ce-72852b5e1bf2" >
+		<choice doc:name="Choice" doc:id="a6347dde-0583-427a-b303-ac71dd0e90b4" >
+			<when expression='#[vars.orderId != "" and vars.orderId != null]'>
+				<ee:transform doc:name="++ query" doc:id="2b740830-5e95-4df3-8aca-74e83633dfc1" >
+					<ee:message />
+					<ee:variables >
+						<ee:set-variable variableName="query" ><![CDATA["SELECT * FROM retail_orders where order_id = '" ++ (vars.orderId default "") ++ "'"]]></ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+			</when>
+			<otherwise >
+				<ee:transform doc:name="++ query" doc:id="0357f856-2b59-4d52-9cb4-80e95f9f69bd">
+			<ee:message>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="query"><![CDATA["SELECT * FROM retail_orders"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+			</otherwise>
+		</choice>
+		<flow-ref doc:name="client-select-dbSub_Flow" doc:id="dd84d046-bcd4-4cf8-8749-09a0fee68789" name="client-select-dbSub_Flow" target="orders"/>
+		<set-variable value="#[[]]" doc:name="orderItem" doc:id="4f0cf179-a138-45d9-b4a9-ee1bdbc4dfcb" variableName="orderItem"/>
+		<foreach doc:name="For Each" doc:id="6f65dd10-fc32-4a3a-b267-1b58ad4e4163" collection="#[vars.orders]">
+			<ee:transform doc:name="++ query" doc:id="17ac0237-5795-499c-83af-72af0a2a2ce3" >
+				<ee:message />
+				<ee:variables >
+					<ee:set-variable variableName="query" ><![CDATA["SELECT * FROM retail_order_items where order_id = '" ++  payload.order_id ++ "'"]]></ee:set-variable>
+				</ee:variables>
+			</ee:transform>
+			<flow-ref doc:name="client-select-dbSub_Flow" doc:id="d1066081-62e7-47fb-8952-924a449eff22" name="client-select-dbSub_Flow"/>
+			<ee:transform doc:name="Transform Message" doc:id="7b2ff6cc-1518-4bd3-8d83-3fd0bb057546" >
+				<ee:message >
+				</ee:message>
+				<ee:variables >
+					<ee:set-variable variableName="orderItem" ><![CDATA[%dw 2.0
+output application/json
+---
+vars.orderItem ++ [{
+    orderId: vars.orders[vars.counter -1].order_id,
+    status: vars.orders[vars.counter -1].order_status,
+    syncStatus: vars.orders[vars.counter -1].sync_status,
+    total: vars.orders[vars.counter -1].total,
+    currency: vars.orders[vars.counter -1].currency,
+    customer: {
+      customerId: vars.orders[vars.counter -1].customer_id,
+      name: vars.orders[vars.counter -1].customer_name,
+      email: vars.orders[vars.counter -1].customer_email
+    },
+    items: payload map ((item) ->
+      {
+        sku: item.sku,
+        quantity: item.quantity,
+        unitPrice: item.unit_price,
+        subtotal: item.subtotal
+      }),
+    syncAttempts: vars.orders[vars.counter -1].sync_attempts,
+    createdAt: vars.orders[vars.counter -1].created_at
+  }]
+  
+  
+  ]]></ee:set-variable>
+				</ee:variables>
+			</ee:transform>
+		</foreach>
+		<choice doc:name="Choice" doc:id="6f2ba807-a58e-4f97-a467-5a29cf409b95" >
+			<when expression='#[vars.orderId != "" and vars.orderId != null and (sizeOf(vars.orderItem) &gt; 0)]'>
+				<ee:transform doc:name="Transform Message" doc:id="4174ec3b-2ef0-454a-ba42-6eda995945a1" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+vars.orderItem[0]]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</when>
+			<when expression='#[vars.orderId != "" and vars.orderId != null]'>
+				<ee:transform doc:name="set a Empty Object" doc:id="01509b01-2190-4678-8fb8-837592780df0">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{}]]></ee:set-payload>
+			</ee:message>
+					<ee:variables >
+						<ee:set-variable variableName="httpStatus" ><![CDATA[404]]></ee:set-variable>
+					</ee:variables>
+		</ee:transform>
+			</when>
+			<otherwise >
+				<ee:transform doc:name="Transform Message" doc:id="16ab7f46-8c60-45da-bffc-970210bec284">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+vars.orderItem]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+			</otherwise>
+		</choice>
+	</sub-flow>
+	<sub-flow name="orchestrator-getOrdersReport.xml" doc:id="96e17a55-ac84-4e73-a78f-4524b187bf91" >
+		<ee:transform doc:name="++ query" doc:id="05d6c7df-f73f-4988-af0a-7584f00aa3ab">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="query"><![CDATA["SELECT order_id, customer_id, total, sync_status, created_at FROM retail_orders"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="client-select-dbSub_Flow" doc:id="47c9fd1d-a83e-4e81-ad9a-5610e7e85ea3" name="client-select-dbSub_Flow" target="orders" />
+		<ee:transform doc:name="Transform Message" doc:id="b35a9d2c-697a-4f5f-8f49-d0a8f7d67723">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+vars.orders map((item) -> 
+  {
+    orderId: item.order_id,
+    customerId: item.customer_id,
+    total: item.total,
+    syncStatus: item.sync_status,
+    createdAt: item.created_at
+  }
+)]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</sub-flow>
+</mule>

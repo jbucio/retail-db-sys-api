@@ -1,0 +1,6 @@
+api:
+  id: "21340371"
+
+db:
+  url: jdbc:postgresql://157.230.155.225:5432/retail360
+  username: retail

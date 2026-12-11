@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<sub-flow name="orchestrator-getProductsSub_Flow" doc:id="6f8b32ce-5859-412e-872a-ad18330bb62a" >
+		<ee:transform doc:name="++ query" doc:id="0357f856-2b59-4d52-9cb4-80e95f9f69bd" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="query" ><![CDATA[output application/java
+
+
+fun setQuery(sku) = 
+		if(sku != null and sku != "")
+			"SELECT * FROM products where sku = '" ++ (sku default "") ++ "'"
+		else
+			"SELECT * FROM products"
+---
+
+setQuery(vars.sku)]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="client-select-dbSub_Flow" doc:id="dd84d046-bcd4-4cf8-8749-09a0fee68789" name="client-select-dbSub_Flow"/>
+		<ee:transform doc:name="Transform Message" doc:id="16ab7f46-8c60-45da-bffc-970210bec284" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+
+
+fun setPayload(sku) = 
+		if(sku != null and sku != "")
+			(payload map ((item) -> 
+					{
+					    sku: item.sku,
+					    productName: item.product_name,
+					    category: item.category,
+					    unitPrice: item.unit_price,
+					    stock: item.stock,
+					    active: item.active
+				  	}
+			 ))[0]
+		else
+			payload map ((item) -> 
+					{
+					    sku: item.sku,
+					    productName: item.product_name,
+					    category: item.category,
+					    unitPrice: item.unit_price,
+					    stock: item.stock,
+					    active: item.active
+				  	}
+			 )
+---
+setPayload(vars.sku)
+]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</sub-flow>
+	<sub-flow name="orchestrator-postProductsSub_Flow" doc:id="8f9e1878-ebb0-42ed-ae4a-41a13315f3a4" >
+		<ee:transform doc:name="++ query, parameters" doc:id="64abc600-8f2d-4988-a4e1-f7ddbdae0969" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="parameters" ><![CDATA[%dw 2.0
+output application/java
+---
+{
+    sku: payload.sku,
+    name: payload.productName,
+    category: payload.category,
+    price: payload.unitPrice,
+    stock: payload.stock default 0,
+    active: payload.active default true
+}]]></ee:set-variable>
+				<ee:set-variable variableName="query" ><![CDATA[%dw 2.0
+output application/java
+---
+"INSERT INTO products (
+    sku,
+    product_name,
+    category,
+    unit_price,
+    stock,
+    active
+)
+VALUES (
+    :sku,
+    :name,
+    :category,
+    :price,
+    :stock,
+    :active
+)"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="client-insert-dbSub_Flow" doc:id="81f2316b-9e7b-42c5-9ffd-50334e1d35c4" name="client-insert-dbSub_Flow" target="queryResult"/>
+		<ee:transform doc:name="Transform Message" doc:id="f38506f3-d6d0-4fe0-a8a3-371b81ca5131" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="httpStatus" ><![CDATA[201]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+	</sub-flow>
+	<sub-flow name="orchestrator-patchProductsSub_Flow" doc:id="2db32585-0359-448f-b30d-fc755963ffbc" >
+		<ee:transform doc:name="++ query" doc:id="548c518d-b4ab-4f43-b85e-a0e2d8bba829" >
+			<ee:message />
+			<ee:variables >
+				<ee:set-variable variableName="query" ><![CDATA[output application/java
+---
+
+"SELECT * FROM products where sku = '" ++ (vars.sku default "") ++ "'"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="client-select-dbSub_Flow" doc:id="008713ea-ae79-45e2-8eff-6ff6f29d900e" name="client-select-dbSub_Flow" target="queryResult"/>
+		<choice doc:name="Choice" doc:id="ec752170-b2a9-4d4d-b854-b7b941431ec6" >
+			<when expression="#[isEmpty(vars.queryResult)]">
+				<raise-error doc:name="RETAIL:PRODUCT_NOT_FOUND" doc:id="ad964b17-afba-49c1-9963-0e315afa45b4" type="RETAIL:PRODUCT_NOT_FOUND" description="Producto No Encontrado"/>
+			</when>
+		</choice>
+		<ee:transform doc:name="++ query" doc:id="48c7363f-0d0c-4da6-9c80-f8e639da379b" >
+			<ee:message />
+			<ee:variables >
+				<ee:set-variable variableName="query" ><![CDATA[output application/java
+---
+
+"UPDATE products
+SET
+	unit_price = :unitPrice,
+	stock = :stock
+WHERE sku = :sku"]]></ee:set-variable>
+				<ee:set-variable variableName="parameters" ><![CDATA[%dw 2.0
+output application/java
+
+fun replaceNullValue(value, defaultValue) = 
+		if(value != null and value != "")
+			value
+		else
+			defaultValue							 
+---
+{
+	sku: vars.sku,
+	unitPrice: replaceNullValue(vars.initPayload.unitPrice, vars.queryResult[0].unit_price),
+	stock: replaceNullValue(vars.initPayload.stock, vars.queryResult[0].stock)
+}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="client-update-dbSub_Flow" doc:id="864829a8-2b51-4b45-8fd8-60a4dba603c8" name="client-update-dbSub_Flow"/>
+		<ee:transform doc:name="Transform Message" doc:id="daf70fb4-f845-4248-9f64-d8a784315d72" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+
+fun replaceNullValue(value, defaultValue) = 
+		if(value != null and value != "")
+			value
+		else
+			defaultValue		
+---
+{
+	sku: vars.sku,
+	productName: vars.queryResult[0].product_name,
+	category: vars.queryResult[0].category,
+	unitPrice: replaceNullValue(vars.initPayload.unitPrice, vars.queryResult[0].unit_price),
+	stock: replaceNullValue(vars.initPayload.stock, vars.queryResult[0].stock),
+	active: vars.queryResult[0].active
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</sub-flow>
+</mule>

@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd ">
+    <http:listener-config name="tg-retail-db-sys-api-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+    <apikit:config name="tg-retail-db-sys-api-config" api="resource::2ca6fb8c-5311-4c68-b699-303d785d1c40:tg-retail-db-sys-api:1.0.0:raml:zip:tg-retail-db-sys-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <flow name="tg-retail-db-sys-api-main">
+        <http:listener config-ref="tg-retail-db-sys-api-httpListenerConfig" path="/api/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="tg-retail-db-sys-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Bad request"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Method not allowed"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not acceptable"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Unsupported media type"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not Implemented"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="tg-retail-db-sys-api-console">
+        <http:listener config-ref="tg-retail-db-sys-api-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:console config-ref="tg-retail-db-sys-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="patch:\orders\(orderId)\sync:application\json:tg-retail-db-sys-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="orderId">attributes.uriParams.'orderId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  orderId: "ORD-1001",
+  status: "CREATED",
+  syncStatus: "SYNCED",
+  total: 37050,
+  currency: "MXN",
+  customer: {
+    customerId: "CUS-001",
+    name: "Juan Pérez",
+    email: "juan@example.com"
+  },
+  items: [
+    {
+      sku: "LAP-001",
+      quantity: 2,
+      unitPrice: 18000,
+      subtotal: 36000
+    }, 
+    {
+      sku: "MOU-001",
+      quantity: 3,
+      unitPrice: 350,
+      subtotal: 1050
+    }
+  ],
+  syncAttempts: 1,
+  createdAt: "2026-11-17T10:00:00Z",
+  salesforceId: "a00000000000000AAA",
+  updatedAt: "2026-11-17T10:00:02Z"
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="patch:\products\(sku):application\json:tg-retail-db-sys-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="sku"><![CDATA[attributes.uriParams.'sku']]></ee:set-variable>
+				<ee:set-variable variableName="initPayload" ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <flow-ref doc:name="orchestrator-patchProductsSub_Flow" doc:id="73bd04af-f288-404c-938e-3f23b4881923" name="orchestrator-patchProductsSub_Flow"/>
+		<error-handler >
+			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="db32a071-9804-45df-8216-2f5e3d6f593d" type="RETAIL:PRODUCT_NOT_FOUND">
+				<ee:transform doc:name="Transform Message" doc:id="7da387f3-b4db-4d9c-a8f2-223b36befc5e" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	code: error.errorType.identifier,
+	message: error.description,
+	coprrelationId: correlationId,
+	timestamp: now()
+}]]></ee:set-payload>
+					</ee:message>
+					<ee:variables >
+						<ee:set-variable variableName="httpStatus" ><![CDATA[422]]></ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+			</on-error-continue>
+		</error-handler>
+    </flow>
+    <flow name="get:\orders:tg-retail-db-sys-api-config">
+        <flow-ref doc:name="orchestrator-getOrders.xml" doc:id="65576dfa-2b58-45a9-83f6-4ad7508339f3" name="orchestrator-getOrders.xml"/>
+    </flow>
+    <flow name="get:\products:tg-retail-db-sys-api-config">
+        <flow-ref doc:name="orchestrator-getProductsSub_Flow" doc:id="6a898920-7896-4969-8199-1da55b0a525c" name="orchestrator-getProductsSub_Flow"/>
+    </flow>
+    <flow name="get:\orders\report:tg-retail-db-sys-api-config">
+        <flow-ref doc:name="orchestrator-getOrdersReport.xml" doc:id="fbba96be-12d0-4b32-a0a7-ba938c5d263c" name="orchestrator-getOrdersReport.xml"/>
+    </flow>
+    <flow name="get:\orders\(orderId):tg-retail-db-sys-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="orderId">attributes.uriParams.'orderId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <flow-ref doc:name="orchestrator-getOrders.xml" doc:id="84949903-7ad6-4917-afb4-b554984e6305" name="orchestrator-getOrders.xml"/>
+    </flow>
+    <flow name="get:\products\(sku):tg-retail-db-sys-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="sku">attributes.uriParams.'sku'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <flow-ref doc:name="Flow Reference" doc:id="ac2b7893-e329-4b76-a9ff-f16e55c9bba7" name="orchestrator-getProductsSub_Flow"/>
+    </flow>
+    <flow name="post:\orders:application\json:tg-retail-db-sys-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  orderId: "ORD-1001",
+  status: "CREATED",
+  syncStatus: "PENDING_SYNC",
+  total: 37050,
+  currency: "MXN",
+  customer: {
+    customerId: "CUS-001",
+    name: "Juan Pérez",
+    email: "juan@example.com"
+  },
+  items: [
+    {
+      sku: "LAP-001",
+      quantity: 2,
+      unitPrice: 18000,
+      subtotal: 36000
+    }, 
+    {
+      sku: "MOU-001",
+      quantity: 3,
+      unitPrice: 350,
+      subtotal: 1050
+    }
+  ],
+  syncAttempts: 0,
+  createdAt: "2026-11-17T10:00:00Z",
+  message: "Orden guardada en PostgreSQL; sincronización pendiente."
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="post:\products:application\json:tg-retail-db-sys-api-config">
+        <flow-ref doc:name="orchestrator-postProductsSub_Flow" doc:id="08ffdd21-6494-44f0-9724-ac316297b0ef" name="orchestrator-postProductsSub_Flow"/>
+    </flow>
+</mule>

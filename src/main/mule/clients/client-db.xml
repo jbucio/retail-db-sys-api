@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+	<sub-flow name="client-select-dbSub_Flow" doc:id="d29b14da-78ea-4176-ac96-94365514fdbc" >
+		<db:select doc:id="b3d42d49-bed8-47c9-a483-d73a9c9ff8ec" config-ref="Database_Config">
+			<db:sql ><![CDATA[#[vars.query]]]></db:sql>
+		</db:select>
+	</sub-flow>
+	<sub-flow name="client-insert-dbSub_Flow" doc:id="5a886010-9cff-4c31-b861-396a1cfea544" >
+		<db:insert doc:name="Insert" doc:id="24c47c95-6e50-41ab-8183-68c6b21765dc" config-ref="Database_Config">
+			<db:sql ><![CDATA[#[vars.query]]]></db:sql>
+			<db:input-parameters ><![CDATA[#[vars.parameters]]]></db:input-parameters>
+		</db:insert>
+	</sub-flow>
+	<sub-flow name="client-update-dbSub_Flow" doc:id="5c36d9ba-5ae0-439b-940d-61b77f06eea2" >
+		<db:update doc:name="Update" doc:id="26ad60ab-c5ae-468c-a051-998a46df894f" config-ref="Database_Config">
+			<db:sql ><![CDATA[#[vars.query]]]></db:sql>
+			<db:input-parameters ><![CDATA[#[vars.parameters]]]></db:input-parameters>
+		</db:update>
+	</sub-flow>
+</mule>

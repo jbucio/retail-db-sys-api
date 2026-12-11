@@ -1,0 +1,6 @@
+api:
+  id: "21340371"
+
+db:
+  url: jdbc:postgresql://localhost:5432/retail360
+  username: retail
