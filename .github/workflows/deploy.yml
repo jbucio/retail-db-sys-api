@@ -39,6 +39,11 @@ jobs:
       VCORES: ${{ vars.VCORES }}
       REPLICAS: ${{ vars.REPLICAS }}
 
+      # RAML DEPENDENCY
+      RAML_GROUP_ID: '2ca6fb8c-5311-4c68-b699-303d785d1c40'
+      RAML_ARTIFACT_ID: tg-retail-db-sys-api
+      RAML_VERSION: '1.0.0'
+
     steps:
 
       # STEP 1 - CHECKOUT SOURCE CODE
@@ -59,6 +64,7 @@ jobs:
         run: |
           java -version
           mvn -version
+          test -f .mvn/settings.xml
 
       # STEP 4 - VALIDATE ENVIRONMENT VARIABLES
       - name: Validate Environment Variables
@@ -85,43 +91,45 @@ jobs:
           echo "Environment: $ANYPOINT_ENVIRONMENT"
           echo "Target: $DEPLOYMENT_TARGET"
 
-      - name: Validate Anypoint Authentication
+      # STEP 5 - VALIDATE EXCHANGE AUTHENTICATION
+      - name: Validate Exchange Authentication
         shell: bash
         run: |
-          HTTP_STATUS=$(curl --silent --show-error \
-            --output /dev/null \
-            --write-out "%{http_code}" \
-            --request POST \
-            'https://anypoint.mulesoft.com/accounts/api/v2/oauth2/token' \
-            --header 'Content-Type: application/x-www-form-urlencoded' \
-            --data-urlencode "client_id=${ANYPOINT_CLIENT_ID}" \
-            --data-urlencode "client_secret=${ANYPOINT_CLIENT_SECRET}" \
-            --data-urlencode "grant_type=client_credentials")
+          URL="https://maven.anypoint.mulesoft.com/api/v3/maven/${RAML_GROUP_ID}/${RAML_ARTIFACT_ID}/${RAML_VERSION}/${RAML_ARTIFACT_ID}-${RAML_VERSION}.pom"
 
-          echo "HTTP Status: $HTTP_STATUS"
+          HTTP_STATUS=$(curl --silent --show-error \
+            --connect-timeout 15 \
+            --max-time 60 \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            --basic \
+            --user "~~~Client~~~:${ANYPOINT_CLIENT_ID}~?~${ANYPOINT_CLIENT_SECRET}" \
+            "$URL")
+
+          echo "Exchange HTTP Status: $HTTP_STATUS"
 
           if [[ "$HTTP_STATUS" != "200" ]]; then
-            echo "::error::Anypoint authentication failed"
+            echo "::error::Exchange authentication or artifact access failed"
             exit 1
           fi
 
-          echo "Anypoint authentication successful"
+          echo "Exchange authentication successful"
 
-      # STEP 5 - BUILD AND PUBLISH TO EXCHANGE
+      # STEP 6 - BUILD AND PUBLISH TO EXCHANGE
       - name: Build and Publish to Anypoint Exchange
         run: |
-          mvn -B -ntp \
+          mvn -B -ntp -U \
             -s .mvn/settings.xml \
             clean deploy
 
-      # STEP 6 - DEPLOY TO CLOUDHUB 2.0
+      # STEP 7 - DEPLOY TO CLOUDHUB 2.0
       - name: Deploy to CloudHub 2.0
         run: |
           mvn -B -ntp \
             -s .mvn/settings.xml \
             mule:deploy
 
-      # STEP 7 - DEPLOYMENT SUMMARY
+      # STEP 8 - DEPLOYMENT SUMMARY
       - name: Deployment Summary
         run: |
           echo "Deployment completed successfully"
